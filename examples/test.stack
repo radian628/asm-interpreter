@@ -1,0 +1,4 @@
+"hello world test
+" 1 1 1 & 17 0 0 0 syscall // comment test 2
+// comment test
+#include "exit3.stack"

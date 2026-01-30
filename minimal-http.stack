@@ -1,0 +1,66 @@
+  // make socket
+  socket dup
+  // make sockaddr struct
+  8080 make-sockaddr 16 move-to-heap
+  // size
+  16
+sys-bind
+pop
+
+// listen with the socket we just made
+dup
+5
+  sys-listen
+
+@@mainLoop
+  debug
+  0 0 0
+  4 grab
+  top 16 +
+  top 16 +
+  debug
+  sys-accept
+  // debug
+
+  "Accepted connection!
+" print
+
+  512 malloc
+  0
+  @@recvLoop
+    top 16 + deref  // fd
+    3 grab 3 grab + // ubuf
+    16              // size
+    0               // flags
+    0               // addr
+    0               // addr_len
+    sys-recv
+    +
+    dup 511 <
+  @recvLoop jt
+
+  "Received data!
+" print
+  2 grab 512 nprint
+
+  3 grab
+  "HTTP/1.1 200 OK
+Content-Length: 13
+
+Hello World!
+"
+  dup strlen
+  0
+  0
+  0
+  sys-send
+
+  3 grab
+  sys-close 
+
+  debug
+  7 npop 
+
+@mainLoop jmp
+exit
+#include "stdlib/stdlib.stack"

@@ -1,0 +1,85 @@
+bump-allocator
+top 16 nprint
+
+"after allocator " print
+dup dup 8 dynarray
+dup 64 nprint
+"after dynarray  " print
+top 16 nprint
+
+dup 1 swp dynarray-push
+top 16 nprint
+dup 2 swp dynarray-push
+top 16 nprint
+dup 3 swp dynarray-push
+top 16 nprint
+"after push      " print
+dup 64 nprint
+
+"last should be 3" print
+dup dynarray-get-last-element-ptr
+16 nprint
+
+"items           " print
+dup 0 swp dynarray-get-item-ptr
+16 nprint
+dup 1 swp dynarray-get-item-ptr
+16 nprint 
+dup 2 swp dynarray-get-item-ptr
+16 nprint 
+
+"map             " print
+top 16 nprint
+dup
+  (deref 2 *)
+  8
+  rot
+  dynarray-map
+
+top 16 nprint
+"display mapped  " print
+dup
+  (16 nprint 0)
+  8
+  rot
+  dynarray-map
+
+// eliminiate two recently-pushed mapped dynarrays
+2 npop
+
+
+"concat test     " print
+swp // dynarray allocator
+top 16 nprint
+dup dup 8 dynarray // dynarray allocator joined-dynarray
+top 16 nprint
+"concat test g1  " print
+rot // allocator jd da
+2 grab
+2 grab 2 grab 2 grab 2 grab
+top 64 nprint
+dynarray-push
+dynarray-push
+dynarray-push
+dup 64 nprint
+"actual concat   " print
+top 16 nprint
+dup 
+8 swp dynarray-concat
+top 16 nprint
+dup 64 nprint
+"map concatted   " print
+dup 64 nprint
+dup
+  (16 nprint 0)
+  8
+  rot
+  dynarray-map
+
+
+exit
+  
+
+#include "./stdlib/allocator.stack"
+#include "./stdlib/stdlib.stack"
+#include "./stdlib/dynarray.stack"

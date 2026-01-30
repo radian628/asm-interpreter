@@ -1,0 +1,437 @@
+// general parser format
+// allocator str parser
+// allocator - the allocator used to allocate output objects
+// str       - the input string
+// parser returns two arguments:
+//    out in
+//    out      - output data
+//    in       - input data for "next" parser
+
+
+// allocator str char parse-single-char
+def parse-single-char (
+  push-rbp
+  set-rbp
+
+    str 0 getchar
+    char ==
+    (
+      str set-out-ptr
+      str 1 + set-in-ptr
+    )
+    (
+      0 set-out-ptr
+      0 set-in-ptr
+    ) ?
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+  
+  def allocator (3 rr-rbp)
+  def str (2 rr-rbp)
+  def char (1 rr-rbp)
+
+  def set-out-ptr (3 swp wr-rbp)
+  def set-in-ptr (2 swp wr-rbp)
+)
+
+// allocator str ...parsers parser-count parse-seq
+def parse-seq (
+  push-rbp
+  set-rbp
+    0 // push current parser index 
+    allocator dup 8 dynarray // push output dynarray
+    1 // flag to indicate if the parsing operation succeeded
+
+    () (
+      current-parser-index parser-count <
+      did-succeed &&
+    ) (
+      current-parser-index 1 +
+        set-current-parser-index
+    ) (
+      allocator str // parser args
+        current-parser-index 
+        nth-parser // get the parser
+        call // call the parser
+        dup set-str
+      // push parser output to dynarray
+      swp output-dynarray dynarray-push
+
+      // update success flag
+      0 != set-did-succeed
+    ) for
+
+    did-succeed
+    (
+      output-dynarray set-out-ptr
+      // dont need to change input str cuz it's already in the
+      // same spot that gets changed
+    )
+    (
+      0 set-out-ptr
+      // dont need to change input str again
+    ) ?
+
+  rbp setrsp
+  pop-rbp
+  // last thing pushed was the parser count, so this will
+  // delete the parsers, leaving the two args
+  npop   
+  ret
+
+  def parser-count (1 rr-rbp)
+  def nth-parser (1 parser-count + swp - rr-rbp)
+  def allocator (3 parser-count + rr-rbp)
+  def str (2 parser-count + rr-rbp)
+  def set-str (2 parser-count + swp wr-rbp)
+  def current-parser-index (-1 rr-rbp)
+  def set-current-parser-index (-1 swp wr-rbp)
+  def output-dynarray (-2 rr-rbp)
+  def did-succeed (-3 rr-rbp)
+  def set-did-succeed (-3 swp wr-rbp)
+
+  def set-out-ptr (3 parser-count + swp wr-rbp)
+  def set-in-ptr (2 parser-count + swp wr-rbp)
+
+)
+
+// allocator str ...parsers parser-count parse-alt
+def parse-alt (
+  push-rbp
+  set-rbp
+
+    0 // parser index
+    0 // did it succeed?
+
+    0 // out ptr temp
+    0 // in ptr temp
+
+    () (
+      current-parser-index parser-count <
+      did-succeed ! &&
+    ) (
+      current-parser-index 1 +
+        set-current-parser-index
+    ) (
+      allocator str
+        current-parser-index
+        nth-parser
+        dup print
+        call // top of stack: output input
+        set-in-ptr-temp
+        set-out-ptr-temp       
+
+      in-ptr-temp 0 != set-did-succeed
+
+    ) for
+  
+  did-succeed
+  (
+    in-ptr-temp set-in-ptr
+    out-ptr-temp set-out-ptr
+  )
+  (
+    0 set-in-ptr
+    0 set-out-ptr
+  ) ?
+
+  rbp setrsp
+  pop-rbp
+  npop
+  ret
+
+  def parser-count (1 rr-rbp)
+  def nth-parser (1 parser-count + swp - rr-rbp)
+  def allocator (3 parser-count + rr-rbp)
+  def str (2 parser-count + rr-rbp)
+  def set-str (2 parser-count + swp wr-rbp)
+  def current-parser-index (-1 rr-rbp)
+  def set-current-parser-index (-1 swp wr-rbp)
+  def did-succeed (-2 rr-rbp)
+  def set-did-succeed (-2 swp wr-rbp)
+
+  def set-out-ptr (3 parser-count + swp wr-rbp)
+  def set-in-ptr (2 parser-count + swp wr-rbp)
+
+  def out-ptr-temp (-3 rr-rbp)
+  def set-out-ptr-temp (-3 swp wr-rbp)
+  def in-ptr-temp (-4 rr-rbp)
+  def set-in-ptr-temp (-4 swp wr-rbp)
+)
+
+// allocator str parser parse-repeat
+def parse-repeat (
+  push-rbp
+  set-rbp
+
+  allocator allocator 8 dynarray
+  1
+  str 
+
+  (
+    should-continue
+  ) (
+    allocator str-temp parser call
+    dup 0 !=
+    (
+      set-str-temp
+      output-dynarray dynarray-push
+    )
+    (
+      2 npop
+      0 set-should-continue
+    ) ?
+
+  ) while 
+
+  str-temp set-in-ptr
+  output-dynarray set-out-ptr
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def allocator (3 rr-rbp)
+  def str (2 rr-rbp)
+  def parser (1 rr-rbp)
+
+  def output-dynarray (-1 rr-rbp)
+  def should-continue (-2 rr-rbp)
+  def set-should-continue (-2 swp wr-rbp)
+  def str-temp (-3 rr-rbp)
+  def set-str-temp (-3 swp wr-rbp)
+
+  def set-out-ptr (3 swp wr-rbp)
+  def set-in-ptr (2 swp wr-rbp)
+)
+
+// allocator str parse-nil
+def parse-nil (
+  swp pop dup
+)
+
+// allocator str parser parse-opt
+def parse-opt (
+  (parse-nil)
+  2
+  parse-alt
+)
+
+// allocator str parser parse-one-or-more
+def parse-one-or-more (
+  push-rbp
+  set-rbp
+
+  3 rr-rbp
+  2 rr-rbp
+  1 rr-rbp
+
+  (rbp deref 8 + deref parse-repeat)
+  2
+  parse-seq
+
+  2 swp wr-rbp
+  3 swp wr-rbp
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+)
+
+// str1 str2 streq
+// def streq (
+//   dup 0 getchar // str1 str2 char2
+//   3 grab 0 getchar // str1 str2 char2 char1
+//   2 grab // str1 str2 char2 char1 char2
+//   == 
+//   ( // chars match
+//     0 ==
+//     ( // reached null terminator
+//       1
+//     )
+//     ( // continue
+//       streq
+//     ) ?
+//   )
+//   ( // chars dont match
+//     3 npop
+//     0
+//   ) ?
+// )
+
+// mem1 mem2 count memeq
+def memeq (
+  dup 0 ==
+  (
+    3 npop
+    1
+  )
+  (
+    3 grab 0 getchar
+    3 grab 0 getchar
+    ==
+    (
+      1 - rot
+      1 + rot
+      1 + rot
+      memeq
+    )
+    (
+      3 npop
+      0
+    ) ?
+  ) ?
+)
+
+// a b min
+def min (
+  2 grab 2 grab >
+  (
+    1 remove
+  )
+  (
+    pop
+  ) ?
+)
+
+// str1 str2 streq
+def streq (
+  push-rbp
+  set-rbp
+
+   
+
+  str1 strlen str2 strlen ==
+  (
+    str1 str2 str1 strlen memeq 
+    set-retval
+  )
+  (
+    0 set-retval
+  ) ?
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def str1 (2 rr-rbp)
+  def str2 (1 rr-rbp)
+  def set-retval (2 swp wr-rbp)
+)
+
+// allocator str test-string parse-string
+def parse-string (
+  2 grab 2 grab // str test-string
+  dup strlen memeq // 1 if eq, 0 if not
+  (
+    dup strlen // str test-string testlen
+    rot // test-string testlen str
+    + // test-string str2
+    2 remove // delete allocator
+  )
+  (
+    3 npop
+    0 0
+  ) ?
+)
+
+// allocator str lo hi _ parse-char-range
+def parse-char-range (
+  3 grab 0 getchar
+  dup 4 grab >=
+  (
+    2 grab <=
+    (
+      2 npop
+      1 remove
+      dup
+      1 +
+    )
+    (
+      4 npop
+      0 0
+    ) ?
+  )
+  (
+    5 npop
+    0 0
+  ) ?
+)
+
+// allocator str predicate parse-predicate
+def parse-predicate (
+  2 grab
+  0
+  getchar
+  swp
+  call
+  (
+    swp
+    pop
+    dup 1 +
+  )
+  (
+    2 npop
+    0 0
+  ) ?
+)
+
+// allocator str parser fn parse-apply
+def parse-apply (
+
+  // call the paresr it's passed
+  4 grab
+  4 grab
+  4 grab
+  call //allocator str parser fn out in
+  3 remove // allocator str fn out in
+  dup 0 !=
+  (
+    swp // allocator str fn in out
+    rot // allocator str in out fn
+    3 remove // allocator in out fn
+    call // allocator in out2
+    2 remove // in out
+    swp // out in
+  )
+  (
+    2 remove
+    2 remove
+    2 remove
+  ) ?
+)
+
+// function for discarding all the fancy processing
+// done to parser output.
+// rather than the "out" variable being what it is normally,
+// an old string ptr is outputted instead
+// allocator str parser parse-get-string-slice
+def parse-get-string-slice (
+  push-rbp
+  set-rbp
+    str // push copy of str to save for later
+
+    allocator str parser call // call parser
+    // after-rbp stack: out in
+    str-temp set-out
+    set-in
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def str-temp (-1 rr-rbp)
+
+  def parser (1 rr-rbp)
+  def str (2 rr-rbp)
+  def allocator (3 rr-rbp)
+  def set-out (3 swp wr-rbp)
+  def set-in (2 swp wr-rbp)
+)

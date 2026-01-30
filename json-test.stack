@@ -1,0 +1,22 @@
+"sfd-6969" 
+top 32 nprint 
+parse-json-number
+top 32 nprint 
+
+"true" test-boolean
+"false" test-boolean
+"fart" test-boolean
+
+exit
+
+def test-boolean(
+  "testbool        " print
+  top 32 nprint
+  parse-json-boolean
+  top 32 nprint
+)
+
+#include "stdlib/parse.stack"
+#include "stdlib/stdlib.stack"
+#include "stdlib/json.stack"
+#include "stdlib/allocator.stack"

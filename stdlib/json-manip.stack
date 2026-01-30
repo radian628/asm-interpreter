@@ -1,0 +1,62 @@
+def JSON_NULL (0)
+def JSON_TRUE (1)
+def JSON_FALSE (2)
+def JSON_NUMBER (3)
+def JSON_STRING (4)
+def JSON_ARRAY (5)
+def JSON_OBJECT (6)
+
+def json-get-data (
+  8 + deref
+)
+
+// returns a pointer to the field value
+// object field-name json
+def json-object-get-field (
+  push-rbp
+  set-rbp
+    
+    0
+    0 // field found?
+
+    ()
+    (i obj-fields-count < field-found ! &&)
+    (i 1 + set-i)
+    (
+      // pointer to string key
+        i get-field-by-index deref
+        requested-field
+      streq
+      set-field-found
+
+    ) for 
+
+    field-found
+    (
+      i 1 - get-field-value-by-index set-retval
+    )
+    (
+      0 set-retval
+    ) ?
+
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def i (-1 rr-rbp)
+  def set-i (-1 swp wr-rbp)
+  def field-found (-2 rr-rbp)
+  def set-field-found (-2 swp wr-rbp)
+
+  def obj (2 rr-rbp)
+  def requested-field (1 rr-rbp)
+  def obj-fields (obj json-get-data)
+  def obj-fields-count (obj-fields dynarray-get-size)
+  def get-field-by-index (obj-fields dynarray-get-item-ptr deref)
+  def get-field-value-by-index
+    (get-field-by-index 8 + deref)
+
+  def set-retval (2 swp wr-rbp)
+)

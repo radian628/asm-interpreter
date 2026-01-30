@@ -1,0 +1,3 @@
+"Hello world!" print exit
+
+#include "./stdlib/stdlib.stack"

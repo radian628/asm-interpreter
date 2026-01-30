@@ -1,0 +1,160 @@
+// port request-handler http-serve
+def http-serve (
+  push-rbp
+  set-rbp
+
+    socket 
+    0
+
+    // bind socket
+    socket-fd port make-sockaddr 16 move-to-heap
+      16 sys-bind
+
+    // have the socket listen
+    socket-fd 5 sys-listen
+
+    
+    (1)
+    (
+
+      make-conn-fd
+      set-conn-fd
+
+      bump-allocator conn-fd recv-http-message
+
+
+      request-handler call
+      conn-fd
+      swp
+//       "HTTP/1.1 200 OK
+// Content-Length: 12
+
+// Hello World!
+// "
+
+      dup strlen
+      0
+      0
+      0
+      sys-send
+      pop
+
+      conn-fd sys-close
+
+
+    ) while
+
+
+  rbp setrsp
+  pop-rbp
+  ret
+
+  def port (2 rr-rbp)
+  def request-handler (1 rr-rbp)
+
+  def socket-fd (-1 rr-rbp)
+  
+  def conn-fd (-2 rr-rbp)
+  def set-conn-fd (-2 swp wr-rbp)
+  def make-conn-fd (
+      0 0 0
+      socket-fd
+      top 16 +
+      top 16 +
+      sys-accept
+      // we dont really care about who connected
+      1 remove 1 remove 1 remove
+  )
+
+)
+
+// str http-msg-reached-body
+def http-msg-reached-body (
+  push-rbp
+  set-rbp
+
+    2 grab
+    0 set-found
+
+    
+    ()
+    (
+      strptr strlen 4 >=
+      found ! &&
+    )
+    (strptr 1 + set-strptr)
+    (
+        strptr 0 getchar 13 ==
+        strptr 1 getchar 10 == && 
+        strptr 2 getchar 13 == && 
+        strptr 3 getchar 10 == && 
+        // dup ("FOUND" print) () ?
+      set-found
+    ) for
+
+  rbp setrsp
+  pop-rbp
+  ret
+
+  def found (1 rr-rbp)
+  def set-found (1 swp wr-rbp)
+  def strptr (-1 rr-rbp)
+  def set-strptr (-1 swp wr-rbp)
+)
+
+// allocator conn recv-http-message
+def recv-http-message (
+  push-rbp
+  set-rbp
+
+    msg-allocator 512 allocate pop
+    1
+    0
+
+    (done 1 !=)
+    (
+      conn-fd
+      temp-buffer
+      512
+      0
+      0
+      0
+      sys-recv set-block-len
+      
+        temp-buffer
+        msg-allocator block-len 1 + allocate // alloc space for new data
+        // due to potential for realloc
+        swp // we have to load temp-buffer and dst out-of-order
+        block-len
+      memcpy // copy data into final place
+
+        msg-allocator
+      bump-allocator-dealloc-byte
+
+      msg-start http-msg-reached-body
+      
+       set-done
+    ) while
+
+    msg-start print
+    
+    msg-allocator msg-start parse-http-message-except-body 
+      swp
+      set-retval
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def msg-allocator (2 rr-rbp)
+  def conn-fd (1 rr-rbp)
+  def block-len (-1 rr-rbp)
+  def set-block-len (-1 swp wr-rbp)
+  def done (-2 rr-rbp)
+  def set-done (-2 swp wr-rbp)
+  def temp-buffer (msg-allocator 8 + deref)
+  def msg-start (temp-buffer 512 +)
+
+  def set-retval (2 swp wr-rbp)
+)

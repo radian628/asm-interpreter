@@ -1,0 +1,418 @@
+// outer-allocator my-allocator element-size
+// TODO: probably modify some of these functions to support element size != 8
+def dynarray (
+  push-rbp
+  set-rbp
+
+  3 grab 40 allocate
+
+  // first word: element size
+  dup
+    get-element-size 8 set
+
+  // second word: size 
+  dup 8 +
+    0 8 set
+
+  // third word: capacity
+  dup 16 + 
+    2 8 set
+
+  // fourth word: allocator
+  dup 24 +
+    get-allocator 8 set 
+  // fifth word: data 
+  dup 32 +
+    get-allocator get-element-size 2 * allocate 
+    8 
+    set
+
+  set-return-value
+
+  rbp setrsp
+  pop-rbp
+  2 npop
+  ret
+
+  def set-return-value (3 swp wr-rbp)
+  def get-outer-allocator (3 rr-rbp)
+  def get-allocator (2 rr-rbp)
+  def get-element-size (1 rr-rbp)
+)
+
+// dynarray dynarray-try-resize
+def dynarray-try-resize (
+  push-rbp
+  set-rbp
+
+    size capacity >
+    (
+      capacity 2 *
+      set-capacity
+
+      allocator capacity element-size * allocate
+        dup
+        data
+        size element-size *
+      memcpy
+      set-data
+      
+
+      this dynarray-try-resize
+    )
+    () ?
+
+  rbp setrsp
+  pop-rbp
+  1 npop
+  ret
+
+  def this (1 rr-rbp)
+  #include "stdlib/dynarray-fields.stack"
+)
+
+// dynarray dynarray-get-element-size
+def dynarray-get-element-size (
+  deref
+)
+
+def dynarray-get-size (
+  8 + deref
+)
+
+def dynarray-get-allocator (
+  24 + deref
+)
+
+def dynarray-get-data (
+  32 + deref
+)
+
+// position value dynarray dynarray-insert-at-position
+def dynarray-insert-at-position (
+  push-rbp
+  set-rbp
+    size 1 + set-size
+
+    this dynarray-try-resize
+    
+    // shift over existing elements
+      data position element-size * +
+      data position 1 + element-size * +
+      size position - 1 - element-size *
+    memcpy
+
+    // add new element
+      data position element-size * +
+      rbp 16 +
+      element-size
+    memcpy
+
+  rbp setrsp
+  pop-rbp
+  dynarray-get-element-size
+  8 / npop
+  pop
+  ret
+
+  def this (1 rr-rbp)
+  def value (2 rr-rbp)
+  def position (3 rr-rbp)
+  #include "stdlib/dynarray-fields.stack"
+)
+
+// value dynarray dynarray-push
+def dynarray-push (
+  dup dynarray-get-size
+  rot rot 
+  dynarray-insert-at-position
+  // push-rbp
+  // set-rbp
+  //   size 1 + set-size
+
+  //   this dynarray-try-resize
+
+  //   // pointer to dynarray data elem (dst)
+  //     data size 1 - element-size * +
+  //   // pointer to stack (src)
+  //     rbp 16 +
+  //   // element size
+  //     element-size
+  //   memcpy 
+
+  // rbp setrsp
+  // pop-rbp
+  // dynarray-get-element-size 
+  // 8 / npop // TODO: eventually support non multiples of 8
+  // ret
+
+  // def this (1 rr-rbp)
+  // include "stdlib/dynarray-fields.stack"
+)
+
+def dynarray-pop (
+  push-rbp
+  set-rbp
+
+    size 1 - set-size
+
+  rbp setrsp
+  pop-rbp
+  1 npop
+  ret
+
+  def this (1 rr-rbp)
+  #include "stdlib/dynarray-fields.stack"
+)
+
+// index dynarray dynarray-get-item-ptr
+def dynarray-get-item-ptr (
+
+  push-rbp
+  set-rbp
+
+    data index element-size * +
+    set-return-value
+
+  rbp setrsp
+  pop-rbp
+  1 npop
+  ret
+
+  def index (2 rr-rbp)
+  def set-return-value (2 swp wr-rbp)
+
+  def this (1 rr-rbp)
+  #include "stdlib/dynarray-fields.stack"
+)
+
+def dynarray-get-last-element-ptr (
+  dup dynarray-get-size 1 - swp dynarray-get-item-ptr
+)
+
+// callback new-element-size dynarray dynarray-map
+def dynarray-map (
+  push-rbp
+  set-rbp
+
+    0 // current index into dynarray
+    allocator dup new-element-size dynarray
+
+    ()
+    (i size <)
+    (i 1 + set-i)
+    (
+      i i this dynarray-get-item-ptr
+        callback call // top of stack: index element -> index element2
+        new-dynarray dynarray-push
+
+      pop
+        
+    ) for
+
+    new-dynarray set-return-value
+
+  rbp setrsp
+  pop-rbp
+  2 npop
+  ret
+
+  def new-element-size (2 rr-rbp)
+  def callback (3 rr-rbp)
+
+  def i (-1 rr-rbp)
+  def set-i (-1 swp wr-rbp)
+  def new-dynarray (-2 rr-rbp)
+
+  def set-return-value (3 swp wr-rbp)
+
+  def this (1 rr-rbp)
+  #include "stdlib/dynarray-fields.stack"
+)
+
+// new-element-size dynarray dynarray-concat
+def dynarray-concat (
+  push-rbp
+  set-rbp
+  
+  0
+  allocator dup new-element-size dynarray
+  0
+  0
+
+  ()
+  (i size < )
+  (i 1 + set-i)
+  (
+    i this dynarray-get-item-ptr deref
+      set-inner-dynarray
+    (0 set-j)
+    (j inner-dynarray dynarray-get-size <)
+    (j 1 + set-j)
+    (
+      j inner-dynarray dynarray-get-item-ptr deref
+        new-dynarray dynarray-push
+    ) for
+  ) for
+
+  new-dynarray set-return-value
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def new-element-size (2 rr-rbp)
+
+  def i (-1 rr-rbp)
+  def set-i (-1 swp wr-rbp)
+  def new-dynarray (-2 rr-rbp)
+  def j (-3 rr-rbp)
+  def set-j (-3 swp wr-rbp)
+  def inner-dynarray (-4 rr-rbp)
+  def set-inner-dynarray (-4 swp wr-rbp)
+
+  def set-return-value (2 swp wr-rbp)
+
+  def this (1 rr-rbp)
+  #include "stdlib/dynarray-fields.stack"
+)
+
+def dynarray-get-item
+  (dynarray-get-item-ptr deref)
+
+// dynarray dynarray-string-concat 
+def dynarray-string-concat (
+  push-rbp
+  set-rbp
+    gothere
+
+    1 // total combined length (start at 1 cuz null terminator)
+    0 // index variable
+
+    // get string length
+    ()
+    (i size <)
+    (i 1 + set-i)
+    (
+        combined-length 
+        i this dynarray-get-item strlen +
+      set-combined-length
+      i this dynarray-get-item print
+    ) for
+
+    allocator combined-length allocate
+    dup
+
+    top 32 nprint
+
+    // copy over substrings into output string
+    (0 set-i)
+    (i size <)
+    (i 1 + set-i)
+    (
+      // copy over parts of strings
+        outstr-ptr
+        i this dynarray-get-item 
+        i this dynarray-get-item strlen
+      memcpy
+
+      // increment output string pointer
+      outstr-ptr
+        i this dynarray-get-item strlen +
+        set-outstr-ptr
+
+    ) for
+
+    outstr set-retval
+
+  rbp setrsp
+  pop-rbp
+  ret
+  def this (1 rr-rbp)
+  def combined-length (-1 rr-rbp)
+  def set-combined-length (-1 swp wr-rbp)
+  def i (-2 rr-rbp)
+  def set-i (-2 swp wr-rbp)
+  def outstr (-3 rr-rbp)
+  def set-outstr (-3 swp wr-rbp)
+  def outstr-ptr (-4 rr-rbp)
+  def set-outstr-ptr (-4 swp wr-rbp)
+
+  def set-retval (1 swp wr-rbp)
+
+  #include "stdlib/dynarray-fields.stack"
+)
+
+// allocator ...elements count dynarray-from-elements
+def dynarray-from-elements (
+  push-rbp
+  set-rbp
+
+    count
+    allocator allocator 8 dynarray
+
+    ()
+    (i 0 >)
+    (i 1 - set-i)
+    (
+      i 1 + rr-rbp print
+      i 1 + rr-rbp da dynarray-push 
+    ) for
+
+    da set-retval
+
+  rbp setrsp
+  pop-rbp
+  npop
+  ret
+
+  def count (1 rr-rbp)
+  def i (-1 rr-rbp)
+  def set-i (-1 swp wr-rbp)
+  def da (-2 rr-rbp)
+
+  def set-retval (count 2 + swp wr-rbp)
+
+  def allocator (count 2 + rr-rbp)
+)
+
+// filter dynarray dynarray-filter
+def dynarray-filter (
+  push-rbp
+  set-rbp
+
+  allocator allocator 8 dynarray
+  0
+
+  ()
+  (i size <)
+  (i 1 + set-i)
+  (
+    i this dynarray-get-item
+    filter call
+    (
+      i this dynarray-get-item
+      output-da dynarray-push
+    )
+    () ?
+  ) for
+
+  output-da set-retval
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def output-da (-1 rr-rbp)
+  def i (-2 rr-rbp)
+  def set-i (-2 swp wr-rbp)
+
+  def this (1 rr-rbp)
+  def filter (2 rr-rbp)
+
+  def set-retval (1 swp wr-rbp)
+
+  #include "stdlib/dynarray-fields.stack"
+)

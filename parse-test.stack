@@ -1,0 +1,105 @@
+"nextnextnextnext" print
+"abc"
+printword
+  97 parse-single-char
+printword
+  98 parse-single-char
+printword
+  69 parse-single-char
+printword
+
+"nextnextnextnext" print
+
+"abc"
+printword
+(
+  (97 parse-single-char)
+  (98 parse-single-char)
+  (99 parse-single-char)
+  3
+  parse-seq
+) call
+printword
+
+"nextnextnextnext" print
+
+"baacabcbacaddddd"
+printword
+(
+  (97 parse-single-char)
+  (98 parse-single-char)
+  (99 parse-single-char)
+  3
+  parse-alt
+) call
+printword
+
+"nextnextnextnext" print
+
+"aaaaaabbbbbb"
+printword
+(
+  (97 parse-single-char)
+  parse-repeat
+) call
+printword
+
+"nextnextnextnext" print
+
+"abcabcabcbdbaaa"
+printword
+(
+  (97 parse-single-char)
+  (98 parse-single-char)
+  (99 parse-single-char)
+  3
+  parse-alt
+) parse-repeat
+printword
+
+"nextnextnextnext" print
+
+"1" test-digit
+"2" test-digit
+"7" test-digit
+"9" test-digit
+"a" test-digit
+"@" test-digit
+
+"nextnextnextnext" print
+
+"" printword "" parse-string printword
+"a" printword "a" parse-string printword
+"fart" test-parse-fart
+"fartpoop" test-parse-fart
+"farpoop" test-parse-fart
+"fapoop" test-parse-fart
+"fpoop" test-parse-fart
+"poop" test-parse-fart
+"fartfart" test-parse-fart
+
+exit
+
+def test-parse-fart (
+  printword
+  parse-fart
+  printword
+)
+
+def test-digit (
+  printword
+  parse-digit
+  printword
+)
+
+def printword (
+  top 8 nprint
+)
+
+def parse-fart (
+  "fart" parse-string
+)
+
+#include "stdlib/parse.stack"
+#include "stdlib/stdlib.stack"
+#include "stdlib/json.stack"

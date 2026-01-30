@@ -1,0 +1,4 @@
+// 8080 make-sockaddr top 16 nprint exit
+8080 make-sockaddr 16 move-to-heap 16 nprint exit
+
+#include "stdlib/stdlib.stack"

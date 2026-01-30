@@ -1,0 +1,33 @@
+bump-allocator 
+top 16 nprint
+show-debug-output
+
+dup 16 allocate 
+"test12345678asdf" 16 memcpy
+
+show-debug-output
+top 16 nprint
+
+dup 16 allocate
+"the quick brown " 16 memcpy
+
+show-debug-output
+
+dup 1024 allocate
+"asdasdasd" 16 memcpy
+
+show-debug-output
+
+
+exit
+
+def show-debug-output (
+  "allocator       " print
+  dup 32 nprint
+  "allocator data  " print
+  dup bump-allocator-get-data 64 nprint
+)
+
+#include "./stdlib/allocator.stack"
+#include "./stdlib/stdlib.stack"
+#include "./stdlib/dynarray.stack"

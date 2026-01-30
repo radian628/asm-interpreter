@@ -1,0 +1,462 @@
+// raw syscall stuff
+def sys-1arg (
+  2 grab
+  0
+  0
+  0
+  0
+  0
+  syscall
+  1 npop
+)
+
+def sys-2arg (
+  3 grab
+  3 grab
+  0
+  0
+  0
+  0
+  syscall
+  2 npop
+)
+def sys-2arg-w (
+  3 grab
+  3 grab
+  0
+  0
+  0
+  0
+  syscallw
+  1 remove 1 remove
+)
+def sys-3arg-w (
+  4 grab
+  4 grab
+  4 grab
+  0
+  0
+  0
+  syscallw
+  1 remove 1 remove 1 remove
+)
+def sys-3arg (
+  4 grab
+  4 grab
+  4 grab
+  0
+  0
+  0
+  syscall
+  3 npop
+)
+def sys-4arg-w (
+  5 grab
+  5 grab
+  5 grab
+  5 grab
+  0
+  0
+  syscallw
+  1 remove 1 remove 1 remove 1 remove
+)
+def sys-6arg-w (
+  7 grab
+  7 grab
+  7 grab
+  7 grab
+  7 grab
+  7 grab
+  syscallw
+  1 remove 1 remove 1 remove
+  1 remove 1 remove 1 remove
+)
+
+
+
+// file i/o
+
+  def sys-open (
+    2
+    sys-3arg-w
+  )
+  def sys-fstat (
+    5
+    sys-2arg
+  )
+  def sys-read (
+    0
+    sys-3arg
+  )
+
+  // filename
+  def read-file-into-string (
+    push-rbp
+    set-rbp
+
+      filename 0 0 sys-open 
+      0
+      // allocate 0x90 words of space
+      0 0 0
+      0 0 0
+      0 0 0
+      0 0 0
+      0 0 0
+      0 0 0
+      top fd swp sys-fstat
+
+
+      // set file size
+      top 48 + deref set-file-size
+
+      // get rid of stat struct space
+      18 npop
+
+      // allocate memory
+      file-size 1 + malloc
+
+      // read file to memory
+      dup
+      fd
+      swp
+      file-size
+      sys-read
+
+      set-retval
+
+    rbp setrsp
+    pop-rbp
+    ret
+
+    def filename (1 rr-rbp)
+    def fd (-1 rr-rbp)
+    def file-size (-2 rr-rbp)
+    def set-file-size (-2 swp wr-rbp)
+
+    def set-retval (1 swp wr-rbp)
+  )
+
+
+
+// networking
+  def AF_INET (2)
+  def SOCK_STREAM (1)
+  def INADDR_ANY (0)
+  def socket (
+    41 AF_INET SOCK_STREAM 0 0 0 0 syscallw
+  )
+  def htons (
+    // make a copy 
+    dup 
+    // low byte
+    256 %
+    256 * // convert to high by multiplying by 256
+    // high byte
+    swp
+    256 / // convert to low by dividing by 256 
+    +
+  )
+  // args: port
+  def make-sockaddr (
+    0 0 // allocate 16 bytes of space for the struct
+    top AF_INET 2 set
+    top 2 + 4 grab htons 2 set
+    top 4 + INADDR_ANY 4 set
+    2 remove
+  )
+  // args: fd sockaddr addrlen
+  def sys-bind (
+    49
+    sys-3arg-w
+  )
+  // args: fd backlog
+  def sys-listen (
+    50
+    sys-2arg
+  )
+  // args: fd sockaddr upeer_addrlen
+  def sys-accept (
+    43
+    sys-3arg-w
+  )
+  // args: fd ubuf size flags addr addr_len
+  def sys-recv (
+    45
+    sys-6arg-w
+  )
+  def sys-send (
+    44
+    sys-6arg-w
+  )
+  def sys-close (
+    4
+    sys-1arg
+  )
+   
+
+
+// looping 
+  // loop forever
+  def forever (
+    @@loopForever dup call @loopForever jmp
+  )
+
+  // count fn repeat - repeat 'fn' 'count' times
+  def repeat (
+    swp
+    @@loopRepeat
+      swp
+      dup call // call loop body
+      swp 1 -  // decrement counter
+      dup 0 > // is counter > 0?
+      @loopRepeat jt
+  )
+
+  // fn dowhile - repeat while the input fn returns a nonzero value
+  def dowhile (
+    @@loopWhile
+    dup call
+    @loopWhile jt
+  )
+
+
+
+// memory and strings
+  // dst src size set - set up to 8 bytes of memory
+  // memory is taken directly from src (src is not a pointer)
+  // dst src size memmove
+  def memmove (
+    // ptr to above stack to put the memory buffer
+    top 2 grab  - 48 -
+    // create intermediate buffer for data
+    // intermediate buffer is on top of the stack
+    3 grab  
+    3 grab memcpy
+
+    //    exitWithCode
+
+    // move data from intermediate buffer to destination
+    3 grab // dst
+    top  3 grab - 40 - 
+    3 grab // size
+    
+    // exitWithCode
+    memcpy
+    3 npop
+    // pop pop pop
+  )
+  // ptr value size set
+  // set data directly rather than thru a src ptr
+  def set (
+    3 grab   // get copy of dst ptr
+    top 16 + // get src ptr
+    3 grab   // get copy of size ptr
+    memcpy
+    3 npop   // pop args
+  )
+  def PROT_RWX (7) // read, write, exec perms
+  def malloc (
+    9 swp    // syscall # for mmap
+    0 swp    // let OS choose addr
+             // length 
+    PROT_RWX // memory protection 
+    33       // MAP_SHARED | MAP_ANONYMOUS
+    0 1 -    // fd = -1
+    0        // offset
+    syscallw
+  )
+  // index grab - get nth item from top of stack
+  def grab (
+    top swp 8 * + // src
+    top           // dst
+    swp           // swap src/dst (we want dst first) 
+    8             // count 
+    memcpy
+    reserve
+  )
+  // value index put - put item in nth index from top of stack 
+  def put (
+    top swp 8 * + // dst
+    top           // src
+    8             // count
+    memcpy
+  )
+  def pop (
+    top 8 + setrsp
+  )
+  // pop n words
+  def npop (
+    top swp 8 * + setrsp pop
+  )
+  // str idx getchar
+  def getchar (
+    0               // destination for character
+    top             // ptr to this destination
+    3 grab 5 grab + // ptr to char
+    1               // copy one byte
+    memcpy
+    swp pop
+    swp pop
+  )
+  // str strlen
+  def strlen (
+    0 1 -     // string counter
+    @@loopStrlen
+      1 +
+      2 grab   // grab str ptr
+      2 grab   // grab string counter
+      getchar
+      0 == !   // loop iff 
+    @loopStrlen jt
+    swp pop
+  )
+  // remove an element below the top of the stack
+  def remove (
+    top 16 + // dst
+    swp
+    top 16 + // src
+    swp 
+    8 *
+    memmove
+    pop 
+  )
+  // a b c -> b c a
+  def rot (
+    3 grab // a b c -> a b c a
+    3 remove // a b c a -> b c a
+  )
+
+  // value count move-back
+  // move an element at stack top 
+  // back down the stack 'count' times
+  def move-back (
+    swp           // +data count value
+    top 16 +      // +data count value top+16
+    top 32 +      // +data count value top+16 top+32
+    4 grab 8 *    // +data count value top+16 top+32 count
+    memmove       // +data [overwritten] value
+    1 remove      // +data value
+  )
+  // dereference a pointer and 
+  // bring it to the top of the stack
+  // (only moves 8 bytes)
+  // arg: ptr
+  def deref (
+    top
+    2 grab
+    8
+    memcpy
+  )
+  def rbp (push-rbp)
+  // args: size
+  // TODO: rewrite this but better
+  // note: minimum size of 8
+  def move-to-heap (
+    push-rbp
+    set-rbp
+      // allocate heap and move data to it
+      rbp 8 + deref malloc // calc dst
+      dup // save a copy of ptr so we can mempcy to it
+      rbp 16 +   // calc src
+      rbp 8 + deref  // calc size
+      memcpy
+
+
+      // place heap ptr where it needs to go
+      rbp 16 + rbp 8 + deref + 8 - // ptr to start of data
+        rbp 8 - deref // malloc addr
+        8 // size
+        set // set bytes
+
+      pop
+    pop-rbp
+
+    // get rid of data that's been
+    // transferred to the heap, leaving
+    // heap addr on the stack
+    8 /
+    1 -
+    npop     
+  )
+  // read relative to rbp
+  // offset rr-rbp 
+  def rr-rbp (
+    8 *
+    rbp +
+    deref
+  )
+  // write relative to rbp
+  // offset data wr-rbp 
+  def wr-rbp (
+    swp
+    8 *
+    rbp +
+    swp
+    8
+    set
+  )
+
+
+
+// exit
+  def exit (60 0 0 0 0 0 0 syscall)
+  def exitWithCode (60 swp 0 0 0 0 0 syscall)
+
+
+
+// printing
+  // str n nprint - print exactly n characters
+  def nprint (1 1 4 grab 4 grab 0 0 0 syscall pop pop)
+  // str print - print a null-terminated string str
+  def print (dup strlen nprint)
+
+// control flow
+  // cond iftrue iffalse ?
+  def ? (
+    rot // iftrue iffalse cond
+    @if-true jt // iftrue iffalse
+      swp // iffalse iftrue
+      pop // iffalse
+      call // ...
+      ret
+
+    @@if-true 
+      pop // iftrue
+      call // ...
+  )
+
+  // for loops!?!?!?
+  // init cond increment body for
+  def for (
+    4 grab call
+    @@loop
+    3 grab call ! 
+    @skip-loop jt
+      1 grab call
+      2 grab call
+    @loop jmp
+
+    @@skip-loop
+    4 npop
+  )
+  // cond body while
+  def while (
+    () 3 grab () 4 grab for
+  )
+
+// structs
+  def get-field (
+    8 * + deref
+  )
+  def set-field (
+    8 * + swp 8 set
+  )
+
+def -1 (0 1 -)
+def -2 (0 2 -)
+def -3 (0 3 -)
+def -4 (0 4 -)
+def != (== !)
+
+def gothere ("got here        " print)
+def byteline (top 16 nprint)

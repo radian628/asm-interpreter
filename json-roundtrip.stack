@@ -1,0 +1,36 @@
+// "null" roundtrip
+
+// "true" roundtrip
+
+// "[69, false, null, 2, \"asdf\", 4, 5]" roundtrip
+
+// "{\"foo\": \"bar\"}" roundtrip
+
+bump-allocator
+"data/businesses.json" read-file-into-string
+roundtrip
+
+exit
+
+// str roundtrip
+def roundtrip (
+  bump-allocator
+  "before parse    " print
+  2 grab parse-json-value
+  "after parse     " print
+  bump-allocator
+  "before serialize" print
+    dup 4 grab serialize-json-value
+  "after serialize " print
+  top 16 nprint
+  dup 32 nprint
+    bump-allocator-get-data print
+)
+
+#include "stdlib/dynarray.stack"
+#include "stdlib/stdlib.stack"
+#include "stdlib/allocator.stack"
+#include "stdlib/json.stack"
+#include "stdlib/parse.stack"
+#include "stdlib/json-serialize.stack"
+#include "stdlib/json-manip.stack"

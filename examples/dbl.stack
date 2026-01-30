@@ -1,0 +1,3 @@
+one one "foo bar" 7 0 0 0 syscall
+60 0 0 0 0 0 0 syscall
+def one (1)

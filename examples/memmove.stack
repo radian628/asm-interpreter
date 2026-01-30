@@ -1,0 +1,10 @@
+"abcdefghijklmnopqrstuvwxyz123456789" 
+
+dup 5 + 
+dup 15 + 
+8 
+memmove
+
+print
+exit
+#include "./stdlib/stdlib.stack"

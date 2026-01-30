@@ -1,0 +1,9 @@
+// "hi" 60 two 0 0 0 0 0 syscall 
+"69" string-to-int exitWithCode
+
+
+// def sixty (60)
+
+#include "./stdlib/stdlib.stack"
+#include "./stdlib/json.stack"
+#include "./stdlib/parse.stack"

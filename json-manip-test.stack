@@ -1,0 +1,32 @@
+69
+bump-allocator
+"data/businesses.json" read-file-into-string
+// "[1, 2, 3, 4]"
+parse-json-value
+swp
+  json-get-data
+  (
+    deref
+    "name"
+    json-object-get-field
+    8 + deref print
+    "
+" print
+    0
+    
+    // deref 16 nprint
+    
+  )
+  8
+  rot
+  dynarray-map
+
+exit
+
+#include "stdlib/stdlib.stack"
+#include "stdlib/dynarray.stack"
+#include "stdlib/stdlib.stack"
+#include "stdlib/allocator.stack"
+#include "stdlib/json.stack"
+#include "stdlib/parse.stack"
+#include "stdlib/json-manip.stack"

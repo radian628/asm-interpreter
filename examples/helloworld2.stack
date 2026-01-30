@@ -1,0 +1,8 @@
+1 1 "hello world test
+" 17 0 0 0 syscall // hello world test print
+100 malloc // alloc 100 bytes
+"hellohello" 10 memcpy // copy "hellohello" to malloc'd bytes
+1 swp 1 swp 10 0 0 0 syscall // print "hellohello"
+exit
+
+#include "./stdlib/stdlib.stack"

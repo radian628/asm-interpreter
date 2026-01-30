@@ -1,0 +1,138 @@
+8081
+(
+  push-rbp
+  set-rbp
+
+  http-msg-input
+  0
+  bump-allocator
+
+  // get first line
+    // 0 http-path dynarray-get-item
+    // 1 http-path dynarray-get-item
+
+    first-path-segment "businesses" streq
+    (
+
+      http-path-length 1 ==
+      (
+        1 set-request-state
+
+        bump-allocator
+        read-businesses-file
+        make-response-with-null-terminated-body
+
+        set-retval
+      )
+      () ?
+
+      http-path-length 2 ==
+      0
+      (
+
+        1 set-request-state
+      )
+      () ?
+    )
+    () ?
+
+    // first-path-segment "my-businesses" streq
+    // (
+    //   1 set-request-state
+
+    //   // get and parse businesses json file
+    //   allocator
+    //   read-businesses-file
+    //   parse-json-value
+    //   swp
+
+    //   // filter out anything with wrong owner
+    //   (
+    //     "owner"
+    //     json-object-get-field
+    //     8 + deref second-path-segment string-to-int ==
+    //   )
+    //   swp dynarray-filter
+
+    //   // serialize json
+    //   serialize-json-value
+
+
+
+
+    // )
+    // () ?
+
+  // request-state 0 ==
+  // (
+  //   "HTTP/1.1 404 NOT FOUND" set-retval
+  // )
+  // () ?
+
+
+  rbp setrsp
+  pop-rbp
+  ret
+
+  def read-businesses-file (
+    "data/businesses.json"
+    read-file-into-string
+  )
+
+  def http-msg (-1 rr-rbp)
+  def request-state (-2 rr-rbp)
+  def set-request-state (-2 swp wr-rbp)
+  def allocator (-3 rr-rbp)
+
+  def set-retval (1 swp wr-rbp)
+
+  def http-msg-input (1 rr-rbp)
+  def http-msg-first-line (
+    0 http-msg dynarray-get-item
+  )
+  def http-method (
+    0 http-msg-first-line dynarray-get-item
+  )
+  def http-path (
+    1 http-msg-first-line dynarray-get-item
+  )
+  def http-path-length (
+    http-path 
+    dynarray-get-size 
+  )
+  def first-path-segment (0 http-path dynarray-get-item)
+  def second-path-segment (1 http-path dynarray-get-item)
+
+)
+http-serve
+
+#include "stdlib/everything.stack"
+
+// allocator body make-response-with-null-terminated-body
+def make-response-with-null-terminated-body (
+  push-rbp
+  set-rbp
+
+allocator
+    "HTTP/1.1 200 OK
+Content-Length: " 
+allocator body strlen int-to-string-allocate
+"
+
+"
+body
+  4
+  dynarray-from-elements
+  dynarray-string-concat
+  set-retval
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def allocator (2 rr-rbp)
+  def body (1 rr-rbp)
+
+  def set-retval (2 swp wr-rbp)
+)

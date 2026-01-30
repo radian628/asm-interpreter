@@ -1,0 +1,292 @@
+def HTTP_GET (0)
+def HTTP_POST (1)
+def HTTP_DELETE (2)
+
+def STATUS_OK (200)
+def STATUS_NOT_FOUND (404)
+def STATUS_BAD_REQUEST (400)
+
+def parse-http-method (
+  (
+    ("GET" parse-string)
+    (
+      pop HTTP_GET
+    )
+    parse-apply
+  )
+  (
+    ("POST" parse-string)
+    (
+      pop HTTP_POST
+    )
+    parse-apply
+  )
+  (
+    ("DELETE" parse-string)
+    (
+      pop HTTP_DELETE
+    )
+    parse-apply
+  )
+  3
+  parse-alt
+)
+
+// TURNS OUT HTTP USES CRLF???
+def parse-newline (
+  (13 parse-single-char)
+  (10 parse-single-char)
+  2
+  parse-seq
+)
+
+def parse-http-version (
+  "HTTP/1.1" parse-string
+)
+
+
+def parse-http-hex (
+  (
+    (parse-digit)
+    (0 getchar 48 -)
+    parse-apply
+  )
+  (
+    (65 70 parse-char-range)
+    (0 getchar 55 -)
+    parse-apply
+  )
+  2
+  parse-alt
+)
+
+def parse-http-path-char-escape (
+  (
+    ("%" parse-string)
+    (parse-http-hex)
+    (parse-http-hex)
+    3
+    parse-seq
+  )
+  (
+    // get first digit and multiply by 16
+    dup 1 swp dynarray-get-item-ptr deref 16 * 
+    // get second digit and add it to the first
+    2 grab 2 swp dynarray-get-item-ptr +
+    // remove old dynarray
+    1 remove 
+  )
+  parse-apply
+)
+
+def parse-http-path-char-noescape (
+  (
+    (
+      push-rbp
+      set-rbp
+
+          char 10 !=    // not a newline
+          char 13 !=    
+          char 32 != && // nor a space
+          char 37 != && // nor a %
+          char 63 != && // nor a ?
+          char 47 != && // nor a /
+          char 0  != && // nor a null terminator
+        set-retval
+
+      rbp setrsp
+      pop-rbp
+      ret
+
+      def char (1 rr-rbp)
+      def set-retval (1 swp wr-rbp)
+    )
+    parse-predicate 
+  )
+  (
+    0 getchar
+  )
+  parse-apply
+)
+
+def parse-http-path-char (
+  (parse-http-path-char-escape)
+  (parse-http-path-char-noescape)
+  2 
+  parse-alt
+)
+
+def parse-http-path-string (
+  ((parse-http-path-char) parse-repeat)
+  (string-from-char-dynarray)
+  parse-apply
+)
+
+def parse-http-path (
+  (
+    (
+      ("/" parse-string)
+      (parse-http-path-string)
+      2
+      parse-seq
+    )
+    (1 select-da-elem)
+    parse-apply
+  )
+  parse-repeat
+)
+
+def string-from-char-dynarray (
+  push-rbp
+  set-rbp
+
+    // allocate space for string
+      da dynarray-get-allocator
+      da dynarray-get-size 1 +
+    allocate
+
+    // string pointer
+    dup
+
+    // copy string data
+      (
+        push-rbp
+        rbp deref pop-rbp
+
+            str-ptr
+            3 grab deref
+            1
+          set
+
+          str-ptr 1 + set-str-ptr
+
+        pop-rbp
+      )
+      8
+      da
+    dynarray-map
+
+    // set the return value
+    str set-retval
+
+  rbp setrsp
+  pop-rbp
+  ret
+
+  def str-ptr (-2 rr-rbp)
+  def set-str-ptr (-2 swp wr-rbp)
+  def str (-1 rr-rbp)
+
+  def da (1 rr-rbp)
+  def set-retval (1 swp wr-rbp)
+)
+
+def parse-http-first-line (
+  (
+    (
+      (parse-http-method)
+      (" " parse-string)
+      2
+      parse-seq
+    )
+    (0 select-da-elem)
+    parse-apply
+  )
+  (
+    (
+      (parse-http-path)
+      (" " parse-string)
+      2
+      parse-seq
+    )
+    (0 select-da-elem)
+    parse-apply
+  )
+  (parse-http-version)
+  (13 parse-single-char)
+  (10 parse-single-char)
+  5
+  parse-seq
+)
+
+def char-to-lower-case (
+  dup 65 >= // if >= A
+  2 grab 90 <= && // and <= Z
+  (
+    32 + // add 32 to switch to lowercase
+  )
+  () ?
+)
+
+def parse-http-header-name-char (
+  (
+    (dup 58 != 
+    2 grab 13 != && 
+    2 grab 0 != && 
+    1 remove) // no colons or newlines
+    parse-predicate
+  )
+  (
+    0 getchar char-to-lower-case
+  )
+  parse-apply
+)
+
+def parse-http-header-value-char (
+  (
+    (dup 13 != 2 grab 0 != && 1 remove)
+    parse-predicate
+  )
+  (
+    0 getchar
+  )
+  parse-apply
+)
+
+def parse-http-header-name (
+  (
+    (
+      ((parse-http-header-name-char) parse-repeat) 
+      (string-from-char-dynarray)
+      parse-apply
+    )
+    (":" parse-string)
+    ((" " parse-string) parse-opt)
+    3
+    parse-seq
+  )
+  (
+    0 select-da-elem
+  )
+  parse-apply
+)
+
+def parse-http-header-value (
+  ((parse-http-header-value-char) parse-repeat)
+  (string-from-char-dynarray)
+  parse-apply
+)
+
+def parse-http-header (
+  (
+    (parse-http-header-name)
+    (parse-http-header-value)
+    (13 parse-single-char)
+    (10 parse-single-char)
+    4 
+    parse-seq
+  )
+  (
+    dynarray-get-data
+  )
+  parse-apply
+)
+
+def parse-http-message-except-body (
+  (parse-http-first-line) // first line of msg
+  ((parse-http-header) parse-repeat) // http headers
+  (13 parse-single-char) // blank line before the body
+  (10 parse-single-char)
+  4
+  parse-seq
+)

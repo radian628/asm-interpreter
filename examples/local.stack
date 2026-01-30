@@ -1,0 +1,13 @@
+fn fn2 exit
+
+def fn (
+  str print ret
+  def str ("foo bar")
+)
+
+def fn2 (
+  str print ret
+  def str ("baz")
+)
+
+#include "./stdlib/stdlib.stack"

@@ -1,0 +1,90 @@
+def bump-allocator (
+  32 malloc
+
+  // first word: allocate function
+  dup 
+    (
+      push-rbp
+      set-rbp
+
+        try-resize
+
+        size 
+        bytes-requested +
+        set-size
+
+        size data + bytes-requested - 
+        set-return-value
+
+      rbp setrsp
+      pop-rbp
+      1 npop
+      ret
+
+      def this (1 rr-rbp)
+      def bytes-requested (2 rr-rbp)
+      def set-return-value (2 swp wr-rbp)
+      def newsize (size bytes-requested +)
+      def should-resize (newsize capacity >)
+
+      def try-resize (
+        // TODO: free old buffers
+        should-resize
+        (
+          // double capacity
+          capacity 2 *
+          set-capacity 
+          // create new buffer
+          capacity malloc
+            dup
+            data
+            size
+          memcpy // copy data to new buffer
+          set-data
+
+          try-resize
+        )
+        (
+        )
+        ?
+      )
+
+      def data (this 8 + deref)
+      def set-data (this 8 + swp 8 set)
+      def size (this 16 + deref)
+      def set-size (this 16 + swp 8 set)
+      def capacity (this 24 + deref)
+      def set-capacity (this 24 + swp 8 set)
+    ) 8 set
+
+  // second word: data 
+  dup 8 +
+    8 malloc 8 set
+
+  // third  word: size
+  dup 16 +
+    0 8 set
+
+  // fourth word: capacity
+  dup 24 +
+    8 8 set
+  
+)
+
+// bump-allocator bump-allocator-dealloc-byte
+def bump-allocator-dealloc-byte (
+  dup 16 + dup deref 1 - 8 set
+  pop 
+)
+
+// allocator bytes allocate
+def allocate (
+  swp // bytes allocator
+  dup deref // bytes allocator allocatefn
+  call // ptr
+)
+
+// ballocator bump-allocator-get-data
+def bump-allocator-get-data (
+  8 + deref
+)

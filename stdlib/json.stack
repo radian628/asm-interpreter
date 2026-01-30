@@ -1,0 +1,620 @@
+// https://www.json.org/json-en.html
+
+def parse-digit (
+  48 57 parse-char-range
+)
+
+def parse-onenine (
+  49 57 parse-char-range
+)
+
+def parse-hex (
+  (parse-digit)
+  (65 70 parse-char-range)
+  (97 102 parse-char-range)
+  3
+  parse-alt
+)
+
+def parse-alpha (
+  (97 122 parse-char-range)
+  (65 90 parse-char-range)
+  2
+  parse-alt
+)
+
+def parse-alphanumeric (
+  (parse-digit)
+  (parse-alpha)
+  2
+  parse-alt
+)
+
+def parse-whitespace (
+  (
+    (32 parse-single-char)
+    (10 parse-single-char)
+    (13 parse-single-char)
+    (9 parse-single-char)
+    4 
+    parse-alt
+  )
+  parse-repeat
+)
+
+def parse-true (
+  "true" parse-string
+)
+
+def parse-false (
+  "false" parse-string
+)
+
+def parse-null (
+  "null" parse-string
+)
+
+def parse-escape (
+  (34 parse-single-char)
+  ("\\" parse-string)
+  ("/" parse-string)
+  ("b" parse-string)
+  ("f" parse-string)
+  ("n" parse-string)
+  ("r" parse-string)
+  ("t" parse-string)
+  (
+    ("u" parse-string)
+    (parse-hex)
+    (parse-hex)
+    (parse-hex)
+    (parse-hex)
+    5
+    parse-seq
+  )
+  9
+  parse-alt
+)
+
+def parse-digits (
+  (parse-digit) parse-one-or-more
+)
+
+def parse-positive-integer (
+  (
+    (parse-onenine)
+    (parse-digits)
+    2
+    parse-seq
+  )
+  (parse-digit)
+  2
+  parse-alt
+)
+
+def parse-integer (
+  (
+    (
+      (("-" parse-string) parse-opt )
+      (parse-positive-integer)
+      
+      2
+      parse-seq
+    )
+    parse-get-string-slice
+  )
+  (
+    // top of stack: in out 
+    2 grab // in out in
+    string-slice-to-int // in int
+  )
+  parse-apply
+)
+
+def parse-fraction (
+  (
+    ("." parse-string)
+    (parse-digits)
+    2
+    parse-seq
+  )  
+  parse-opt
+)
+
+def parse-exponent (
+  (
+    (
+      ("e" parse-string)
+      ("E" parse-string)
+      2
+      parse-alt
+    )
+    (parse-sign)
+    (parse-digits)
+    3
+    parse-seq
+  )
+  parse-opt
+)
+
+def parse-sign (
+  ("+" parse-string)
+  ("-" parse-string)
+  (parse-nil)
+  3
+  parse-alt
+)
+
+def parse-number (
+  (parse-integer)
+  (parse-fraction)
+  (parse-exponent)
+  3
+  parse-seq
+)
+
+// str parse-json-char
+def parse-json-char (
+  // TODO: use logical ops
+  // once i can confirm they'll actually
+  // work for non-bitwise operations
+  ((
+    dup 32 >=
+    (
+      dup 34 !=
+      (
+        dup 92 !=
+        (
+          1
+        )
+        (
+          0
+        ) ?
+      )
+      (
+        0
+      ) ?
+    )
+    (
+      0
+    ) ?
+
+    1 remove // remove char
+  ) parse-predicate)
+
+
+  (
+    ("\\" parse-string)
+    (parse-escape)
+    2
+    parse-seq
+  )
+  2
+  parse-alt
+)
+
+
+def parse-json-characters (
+  (parse-json-char) parse-repeat
+)
+
+
+ //str string-to-int
+def string-to-int (
+  // apply negative
+  dup 0 getchar 45 == // str isneg
+  (0 1 - swp 1 + swp) (1) ? // str sign
+  swp // sign str
+
+  0 rec // sign str num
+  rot * // str num sign
+  
+  ret
+ 
+  // str num rec
+  def rec (
+    2 grab
+    0
+    getchar
+ 
+    dup 0 == // str num char is-end
+    (pop)
+    (
+      swp 10 * swp // multiply num by 10
+      48 - // subtract 48 from char
+      + // add digit to num
+      swp 1 + swp // point str to next char
+      rec // recursively keep on trying characters
+    ) ?
+  )  
+)
+
+// start end string-slice-to-int
+def string-slice-to-int (
+  push-rbp
+  set-rbp
+
+    0 // number
+
+   start 0 getchar 45 ==
+   (-1 start 1 + set-start) (1) ?
+
+    ()
+    (start end <)
+    (start 1 + set-start)
+    ( num 10 *
+      start 0 getchar 48 - sign * + 
+      set-num
+    ) for
+
+    num set-retval
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def num (-1 rr-rbp)
+  def set-num (-1 swp wr-rbp)
+  def sign (-2 rr-rbp)
+
+  def start (2 rr-rbp)
+  def set-start (2 swp wr-rbp)
+  def end (1 rr-rbp)
+  def set-end (1 swp wr-rbp)
+
+  def set-retval (2 swp wr-rbp)
+)
+
+def parse-json-integer (
+  (parse-integer)
+  (
+    push-rbp
+    set-rbp
+    
+      // allocate space for json struct
+      allocator 16 allocate
+
+      json-word 3 8 set
+      json-word 8 + int 8 set
+
+      json-word set-retval
+
+    rbp setrsp
+    pop-rbp 
+    ret
+
+    def json-word (-1 rr-rbp)
+    def allocator (3 rr-rbp)
+    def next-str (2 rr-rbp)
+    def int (1 rr-rbp)
+
+    def set-retval (1 swp wr-rbp)
+  )
+  parse-apply
+)
+
+def parse-json-true (
+  (parse-true)
+  (
+    pop
+    2 grab // allocator
+    16 allocate
+
+    dup 1 8 set
+  )
+  parse-apply
+)
+
+def parse-json-false (
+  (parse-false)
+  (
+    pop
+    2 grab
+    16 allocate
+
+    dup 2 8 set
+  )
+  parse-apply
+)
+
+def parse-json-bool (
+  (parse-json-true)
+  (parse-json-false)
+  2
+  parse-alt
+)
+
+def parse-json-null (
+  (parse-null)
+  (
+    pop
+    2 grab
+    16 allocate
+    
+    dup 0 8 set
+  )
+  parse-apply
+)
+
+def parse-json-string-raw (
+  (
+    (
+      (34 parse-single-char)
+      (
+        (parse-json-characters)
+        (parse-nil)
+        2
+        parse-alt
+      )
+      (34 parse-single-char)
+      3
+      parse-seq
+    )
+    parse-get-string-slice
+  )
+  (
+    push-rbp
+    set-rbp
+
+      // allocate space for string
+      allocator len 1 + allocate
+
+        out-str
+        start 1 +
+        len
+      memcpy
+
+      out-str set-retval
+
+    rbp setrsp
+    pop-rbp 
+    ret
+
+    def out-str (-1 rr-rbp)
+    def allocator (3 rr-rbp)
+    def end (2 rr-rbp)
+    def start (1 rr-rbp)
+    def len (end start - 2 - )
+
+    def set-retval (1 swp wr-rbp)
+  )
+  parse-apply
+)
+
+def parse-json-string (
+  (parse-json-string-raw)
+  (
+    3 grab 16 allocate // mem
+    dup 4 8 set  // set string union tag 
+    dup 8 + 3 grab 8 set // set string 
+    swp pop
+  )
+  parse-apply
+)
+
+def parse-json-value (
+  (parse-json-integer)
+  (parse-json-bool)
+  (parse-json-string)
+  (parse-json-null)
+  (parse-json-array)
+  (parse-json-object)
+  6
+  parse-alt
+)
+
+def select-da-elem (
+  swp dynarray-get-item-ptr deref
+)
+
+def parse-json-element (
+  (
+    (parse-whitespace)
+    (parse-json-value)
+    (parse-whitespace)
+    3
+    parse-seq
+  )
+  (
+    1 select-da-elem
+  )
+  parse-apply
+)
+
+def parse-json-elements (
+  (
+    (
+      (
+        (
+          (parse-json-element)
+          ("," parse-string)
+          2
+          parse-seq
+        )
+        (
+          0 select-da-elem
+        )
+        parse-apply
+      )
+      parse-repeat
+    )
+    (parse-json-element)
+    2
+    parse-seq
+  )
+  (
+    push-rbp
+    set-rbp
+
+    1 da dynarray-get-item-ptr deref // tail element
+    0 da dynarray-get-item-ptr deref // first elements
+      dynarray-push // push tail element to end
+
+    0 da dynarray-get-item-ptr deref set-retval
+
+    rbp setrsp
+    pop-rbp
+    ret
+
+    def da (1 rr-rbp)
+    def set-retval (1 swp wr-rbp)
+  )
+  parse-apply 
+)
+
+def parse-json-array-inner (
+  (
+    (
+      ("[" parse-string )
+      (parse-json-elements)
+      
+      ( "]" parse-string )
+      3
+      parse-seq
+    )
+    (
+      1 select-da-elem
+    )
+    parse-apply
+  )
+  ( 
+    (
+      ("[" parse-string)
+      (parse-whitespace)
+      ("]" parse-string)
+      3
+      parse-seq
+    )
+    (
+      pop
+      // make empty dynarray for empty array
+      2 grab dup 8 dynarray
+    )
+    parse-apply
+  )
+  2
+  parse-alt
+)
+
+def parse-json-array (
+  (parse-json-array-inner)
+  (
+    3 grab 16 allocate // mem
+    dup 5 8 set  // set string union tag 
+    dup 8 + 3 grab 8 set // set string 
+    swp pop
+  )
+  parse-apply
+)
+
+def parse-json-member (
+  (
+    (
+      (
+        (parse-whitespace)
+        (parse-json-string-raw)
+        (parse-whitespace)
+        (":" parse-string)
+        4
+        parse-seq 
+      )
+      (1 select-da-elem)
+      parse-apply
+    )
+    (parse-json-element)
+    2
+    parse-seq
+  )
+  (
+    dynarray-get-data
+  )
+  parse-apply
+)
+
+// copied and pasted from parse-json-elements lol
+def parse-json-members (
+  (
+    (
+      (
+        (
+          (parse-json-member)
+          ("," parse-string)
+          2
+          parse-seq
+        )
+        (
+          0 select-da-elem
+        )
+        parse-apply
+      )
+      parse-repeat
+    )
+    (parse-json-member)
+    2
+    parse-seq
+  )
+  (
+    push-rbp
+    set-rbp
+
+    1 da dynarray-get-item-ptr deref // tail member
+    0 da dynarray-get-item-ptr deref // first members 
+      dynarray-push // push tail element to end
+
+    0 da dynarray-get-item-ptr deref set-retval
+
+    rbp setrsp
+    pop-rbp
+    ret
+
+    def da (1 rr-rbp)
+    def set-retval (1 swp wr-rbp)
+  )
+  parse-apply 
+)
+
+def parse-json-object-inner (
+  (
+    (
+      ("{" parse-string )
+      (parse-json-members)
+      
+      ("}" parse-string)
+      3
+      parse-seq
+    )
+    (
+      1 select-da-elem
+    )
+    parse-apply
+  )
+  ( 
+    (
+      ("{" parse-string)
+      (parse-whitespace)
+      ("}" parse-string)
+      3
+      parse-seq
+    )
+    (
+      pop
+      // make empty dynarray for empty array
+      2 grab dup 8 dynarray
+    )
+    parse-apply
+  )
+  2
+  parse-alt
+)
+
+def parse-json-object (
+  (parse-json-object-inner)
+  (
+    3 grab 16 allocate // mem
+    dup 6 8 set  // set string union tag 
+    dup 8 + 3 grab 8 set // set string 
+    swp pop
+  )
+  parse-apply
+)

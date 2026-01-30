@@ -1,0 +1,99 @@
+bump-allocator
+"num num num num " print
+top 16 nprint
+dup 
+"1" 
+top 16 nprint
+parse-json-value
+top 16 nprint
+swp 16 nprint
+pop
+
+"truetruetruetrue" print
+top 16 nprint
+dup "true" parse-json-value
+swp 16 nprint
+pop
+
+"falsefalsefalsef" print
+top 16 nprint
+dup "false" parse-json-value
+swp 16 nprint
+pop
+
+"string literal  " print
+top 16 nprint
+dup "\"foo bar\"" parse-json-value
+top 16 nprint 
+swp
+dup 16 nprint // print json item
+8 + deref print  // print actual string
+"         " print
+pop
+
+"array element   " print
+top 16 nprint
+dup " 69 " 
+top 16 nprint
+parse-json-element
+top 16 nprint
+swp 16 nprint
+pop
+
+
+"array elements  " print
+top 16 nprint
+dup " 69, 420, 1337, 9999 " 
+top 16 nprint
+"parsing now     " print
+parse-json-elements
+top 16 nprint
+swp 
+"array element da" print
+dup 64 nprint
+"array elementmap" print
+(deref 16 nprint 0) 8 rot dynarray-map
+pop pop
+
+
+"array           " print
+top 16 nprint
+dup "[1, 2, false, null, 5]" 
+top 16 nprint
+"parsing now     " print
+parse-json-array-inner
+top 16 nprint
+"array contents  " print
+swp dup 64 nprint
+(deref 16 nprint 0)
+8
+rot
+dynarray-map
+pop pop
+
+
+"object          " print
+top 16 nprint
+dup "{
+  \"foo\": \"bar\",
+  \"hello\": \"world\"
+}"
+top 16 nprint
+"parsing object  " print
+parse-json-object-inner
+top 16 nprint
+"object contents " print
+swp dup 64 nprint
+(deref 8 + deref 8 + deref print 0)
+8
+rot
+dynarray-map
+
+
+exit
+
+#include "stdlib/dynarray.stack"
+#include "stdlib/stdlib.stack"
+#include "stdlib/allocator.stack"
+#include "stdlib/json.stack"
+#include "stdlib/parse.stack"

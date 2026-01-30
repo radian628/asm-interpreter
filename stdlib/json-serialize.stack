@@ -1,0 +1,249 @@
+// number digit-count
+def digit-count (
+  push-rbp
+  set-rbp
+
+    1 // number of digits
+
+
+    (number 10 >=)
+    (
+      digits 1 + set-digits
+      number 10 / set-number
+    ) while
+
+    digits set-number
+
+  rbp setrsp
+  pop-rbp
+  ret
+
+  def number (1 rr-rbp)
+  def set-number (1 swp wr-rbp)
+  def digits (-1 rr-rbp)
+  def set-digits (-1 swp wr-rbp)
+)
+
+// a b pow
+def pow (
+  dup 0 ==
+  (
+    2 npop
+    1
+  )
+  (
+    swp dup rot // a a b
+    1 - // a a b-1
+    pow * // a * (a^(b-1))
+  ) ?
+)
+
+
+// outstr int int-to-string
+def int-to-string (
+  push-rbp
+  set-rbp
+
+    int digit-count 1 -
+
+    ()
+    (digits-remaining 0 >=)
+    (
+      digits-remaining 1 - set-digits-remaining
+      outstr 1 + set-outstr
+    )
+    (
+      outstr 
+      int 10 digits-remaining pow / 
+      10 % // int / (10^digits remaininng) % 10
+      48 +
+      1
+      set
+    ) for
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def outstr (2 rr-rbp)
+  def set-outstr (2 swp wr-rbp)
+  def set-retval (set-outstr)
+  def int (1 rr-rbp)
+  def set-int (1 swp wr-rbp)
+
+  def digits-remaining (-1 rr-rbp)
+  def set-digits-remaining (-1 swp wr-rbp)
+)
+
+// allocator int int-to-string-allocate
+def int-to-string-allocate (
+  push-rbp
+  set-rbp
+
+    allocator int digit-count 1 + allocate dup int 
+    top 16 nprint
+    int-to-string pop
+    dup print
+      set-retval
+
+  rbp setrsp
+  pop-rbp
+  pop
+  ret
+
+  def allocator (2 rr-rbp)
+  def int (1 rr-rbp)
+
+  def set-retval (2 swp wr-rbp)
+)
+
+// allocator strptr
+def copy-quoted-json-string (
+  push-rbp
+  set-rbp
+
+    allocator strptr strlen 2 + allocate
+    dup "\"" 1 memcpy
+    1 +
+    dup
+      strptr
+      strptr strlen
+      memcpy
+    strptr strlen +
+    "\"" 1 memcpy
+  rbp setrsp
+  pop-rbp
+  2 npop
+  ret
+
+  def allocator (2 rr-rbp)
+  def strptr (1 rr-rbp)
+)
+
+// bump-allocator is used to store the json string
+// bump-allocator value serialize-json-value
+def serialize-json-value (
+  push-rbp
+  set-rbp
+
+    tag JSON_NULL ==
+    (
+      allocator 4 allocate
+        "null"
+        4
+        memcpy
+    ) 
+    () ?
+
+    tag JSON_TRUE ==
+    (
+      allocator 4 allocate
+        "true"
+        4
+        memcpy
+    ) 
+    () ?
+
+    tag JSON_FALSE ==
+    (
+      allocator 5 allocate
+        "false"
+        5 
+        memcpy
+    ) 
+    () ?
+
+    tag JSON_NUMBER ==
+    (
+      allocator data digit-count allocate
+        data
+        int-to-string
+    )
+    () ?
+
+    tag JSON_STRING ==
+    (
+      allocator data copy-quoted-json-string
+    )
+    () ?
+
+    tag JSON_ARRAY == 
+    (
+      "[" write-string
+      (
+        push-rbp // oldrbp
+        rbp deref pop-rbp
+        2 grab deref allocator swp serialize-json-value
+
+        data dynarray-get-size 1 - 4 grab ==
+        ()
+        (
+          allocator 1 allocate
+            ","
+            1
+            memcpy
+        ) ?
+        pop-rbp
+        
+      )
+      8
+      data
+      dynarray-map
+      "]" write-string
+    )
+    () ?
+
+    tag JSON_OBJECT ==
+    (
+      "{" write-string
+      (
+        push-rbp
+        rbp deref pop-rbp
+
+        2 grab deref deref allocator swp
+          copy-quoted-json-string
+
+        ":" write-string
+
+        2 grab deref 8 + deref allocator swp serialize-json-value
+
+        data dynarray-get-size 1 - 4 grab ==
+        ()
+        (
+          allocator 1 allocate
+            ","
+            1
+            memcpy
+        ) ?
+        pop-rbp
+        
+      )
+      8
+      data
+      dynarray-map
+      "}" write-string
+    )
+    () ?
+
+  rbp setrsp
+  pop-rbp
+  2 npop
+  ret
+
+  def tag (value deref)
+  def data (value 8 + deref)
+
+  def allocator (2 rr-rbp)
+  def value (1 rr-rbp)
+
+  def write-string (
+    allocator 2 grab strlen allocate
+      2 grab
+      3 grab strlen
+      memcpy
+    pop
+  )
+
+  def set-retval (1 swp wr-rbp)
+)

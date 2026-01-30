@@ -1,0 +1,162 @@
+bump-allocator
+
+"asdasdasdasdasda" print
+
+"single char     " print
+dup "asdf" 
+top 16 nprint
+97 parse-single-char
+top 16 nprint
+
+2 npop
+
+"big string      " print
+dup 
+"abcdefg"
+top 16 nprint
+abc-seq-parser
+top 16 nprint
+
+2 npop
+
+"big string not =" print
+dup
+"acbdefg"
+top 16 nprint
+abc-seq-parser
+top 16 nprint
+2 npop
+
+"alt str =       " print
+dup
+"c"
+top 16 nprint
+abc-alt-parser
+top 16 nprint
+2 npop
+
+"alt str not=    " print
+dup
+"d"
+top 16 nprint
+abc-alt-parser
+top 16 nprint
+2 npop
+
+"repeat 1        " print
+dup
+"aaaaabbbbb"
+top 16 nprint
+(97 parse-single-char)
+parse-repeat
+top 16 nprint
+2 npop
+
+"repeat 2        " print
+dup
+"abcabcabccba"
+top 16 nprint
+(abc-seq-parser)
+parse-repeat
+top 16 nprint
+2 npop
+
+"repeat 3        " print
+dup
+"bacabcd"
+top 16 nprint
+(abc-alt-parser)
+parse-repeat
+top 16 nprint
+2 npop
+
+"one-or-more     " print
+dup
+"aaabbb"
+top 16 nprint
+(97 parse-single-char)
+parse-one-or-more
+top 16 nprint
+2 npop
+
+"one-or-more n   " print
+dup
+"bbb"
+top 16 nprint
+(97 parse-single-char)
+parse-one-or-more
+top 16 nprint
+2 npop
+
+"str1            " print
+dup
+"fartpoop"
+top 16 nprint
+fart-parser
+top 16 nprint
+2 npop
+
+"str2            " print
+dup
+"farpoop"
+top 16 nprint
+fart-parser
+top 16 nprint
+2 npop
+
+"str3            " print
+dup
+"fart"
+top 16 nprint
+fart-parser
+top 16 nprint
+2 npop
+
+"jsonint         " print
+dup
+"12369"
+top 16 nprint
+parse-integer
+top 16 nprint
+2 npop
+
+"apply           " print
+dup
+"a"
+top 32 nprint
+(97 parse-single-char)
+(0 getchar)
+parse-apply
+top 32 nprint
+2 npop
+
+exit
+
+
+def fart-parser (
+  "fart" parse-string
+)
+
+def abc-parsers (
+  ((97 ==) parse-predicate)
+  (98 parse-single-char)
+  (99 parse-single-char)
+)
+
+def abc-seq-parser (
+  abc-parsers
+  3
+  parse-seq
+)
+
+def abc-alt-parser (
+  abc-parsers
+  3
+  parse-alt
+)
+
+#include "stdlib/stdlib.stack"
+#include "stdlib/parse.stack"
+#include "stdlib/dynarray.stack"
+#include "stdlib/allocator.stack"
+#include "stdlib/json.stack"

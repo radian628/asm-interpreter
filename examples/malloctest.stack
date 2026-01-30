@@ -1,0 +1,6 @@
+100 malloc // alloc 100 bytes
+dup "hellohellohellohellohello" 25 memcpy // copy "hellohello" to malloc'd bytes
+1 swp 1 swp 25 0 0 0 syscall // print "hellohello"
+exit
+
+#include "./stdlib/stdlib.stack"
